@@ -4,7 +4,8 @@ import { Prisma } from "@prisma/client";
 import { auth } from "@/auth";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { eventSchema, patchSchema } from "@/lib/event-schema";
+import { createSchema, patchSchema } from "@/lib/event-schema";
+import { updateExclusions } from "@/lib/recurrence-utils";
 
 export async function POST(req: Request) {
     try {
@@ -26,7 +27,7 @@ export async function POST(req: Request) {
         }
 
         const body = await req.json();
-        const data = eventSchema.parse(body);
+        const data = createSchema.parse(body);
 
         const eventData: Prisma.EventUncheckedCreateInput = {
             title: data.title,
@@ -52,12 +53,30 @@ export async function POST(req: Request) {
             };
         }
 
-        const event = await prisma.event.create({
-            data: eventData,
-            include: {
-                segments: true,
+        const { replaces } = data;
+        // One transaction, so a day can't end up duplicated or missing.
+        const event = await prisma.$transaction(async (tx) => {
+            if (replaces) {
+                const series = await tx.event.findFirst({
+                    where: { id: replaces.id, userId: user.id, recurrenceRule: { not: null } },
+                });
+                if (!series) return null;
+
+                const { following, occurrence } = replaces;
+                const exclusions = updateExclusions(series, { skip: following ? undefined : occurrence });
+                await tx.event.update({
+                    where: { id: series.id },
+                    data: { ...exclusions, ...(following && { recurrenceEnd: new Date(occurrence) }) },
+                });
+                // Days already skipped or changed on their own must stay out of the new series too.
+                if (following) eventData.excludedDates = exclusions.excludedDates;
             }
+            return tx.event.create({ data: eventData, include: { segments: true } });
         });
+
+        if (!event) {
+            return NextResponse.json({ message: "Event not found" }, { status: 404 });
+        }
 
         return NextResponse.json(event, { status: 201 });
     } catch (error) {
@@ -199,12 +218,31 @@ export async function PATCH(req: Request) {
             return NextResponse.json({ message: "Event not found" }, { status: 404 });
         }
 
+        const changes: Prisma.EventUpdateInput = {};
+        if (existing.recurrenceRule) {
+            // Moving a series moves its end date and skipped days with it, so the
+            // same days stay in and out.
+            const shift = data.start ? new Date(data.start).getTime() - existing.start.getTime() : 0;
+            Object.assign(changes, updateExclusions(existing, { skip: data.skip, shift }));
+            if (existing.recurrenceEnd) changes.recurrenceEnd = new Date(existing.recurrenceEnd.getTime() + shift);
+        }
+
         const updated = await prisma.event.update({
             where: { id: data.id },
             data: {
-                ...(data.start && { start: new Date(data.start) }),
-                ...(data.end && { end: new Date(data.end) }),
+                ...changes,
+                // Prisma leaves a column alone when its value is undefined
+                title: data.title,
+                details: data.details,
+                category: data.category,
+                start: data.start && new Date(data.start),
+                end: data.end && new Date(data.end),
                 ...(data.description !== undefined && { description: data.description }),
+                ...(data.recurrenceRule !== undefined && { recurrenceRule: data.recurrenceRule }),
+                ...(data.recurrenceEnd !== undefined && {
+                    recurrenceEnd: data.recurrenceEnd && new Date(data.recurrenceEnd),
+                }),
+                segments: data.segments && { deleteMany: {}, create: data.segments },
             },
             include: { segments: true },
         });

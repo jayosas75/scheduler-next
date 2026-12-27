@@ -26,11 +26,20 @@ export const eventSchema = z.object({
     })).optional(),
 });
 
-export const patchSchema = z.object({
+// Creating an event can take over part of a repeating one: just the day that starts
+// at `occurrence`, or with `following`, that day and every later one.
+export const createSchema = eventSchema.extend({
+    replaces: z.object({
+        id: z.string().min(1),
+        occurrence: z.string().datetime(),
+        following: z.boolean().optional(),
+    }).optional(),
+});
+
+export const patchSchema = eventSchema.omit({ allDay: true, location: true }).partial().extend({
     id: z.string().min(1),
-    start: z.string().datetime().optional(),
-    end: z.string().datetime().optional(),
-    description: z.string().optional(),
+    // Start time of one occurrence of a repeating event to skip
+    skip: z.string().datetime().optional(),
 });
 
 export type EventInput = z.infer<typeof eventSchema>;

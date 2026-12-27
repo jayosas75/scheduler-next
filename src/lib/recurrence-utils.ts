@@ -16,22 +16,63 @@ export interface RecurringEvent {
     deleted: boolean;
     recurrenceRule?: RecurrenceRule;
     recurrenceEnd?: Date | string | null;
+    excludedDates?: string | null;
     segments?: Segment[];
 }
 
+const HALF_DAY = 12 * 60 * 60 * 1000;
+
+type StoredExclusions = Pick<RecurringEvent, 'description' | 'excludedDates'>;
+
+/** Start times of the occurrences a series skips. */
+function excludedTimes(event: StoredExclusions): string[] {
+    return event.excludedDates ? JSON.parse(event.excludedDates) : [];
+}
+
+/** UTC dates to skip that older versions wrote into the description (EXCLUDE:2024-01-01,2024-01-02). */
+function legacyExcludedDates(event: StoredExclusions): string[] {
+    const list = event.description?.match(/EXCLUDE:([\d\-,]*)/)?.[1] ?? '';
+    return list.split(',').filter(Boolean);
+}
+
 /**
- * Calculates the next occurrence date based on the recurrence rule
+ * The fields to store after skipping one more occurrence (`skip`) and/or moving
+ * the whole series by `shift` ms. Older description entries are moved over too.
  */
-export function getNextOccurrence(date: Date, rule: RecurrenceRule): Date | null {
+export function updateExclusions(
+    event: StoredExclusions & { start: Date | string },
+    { skip, shift = 0 }: { skip?: string; shift?: number },
+): { description: string | null; excludedDates: string | null } {
+    const timeOfDay = new Date(event.start).toISOString().slice(10);
+    const times = [...excludedTimes(event), ...legacyExcludedDates(event).map(date => date + timeOfDay)]
+        .map(time => new Date(new Date(time).getTime() + shift).toISOString());
+    if (skip) times.push(new Date(skip).toISOString());
+
+    return {
+        description: event.description?.replace(/\s*EXCLUDE:[\d\-,]*/, '') ?? null,
+        excludedDates: times.length > 0 ? JSON.stringify([...new Set(times)]) : null,
+    };
+}
+
+/** Splits an instance id (`seriesId_startIso`); one-off events have no `occurrence`. */
+export function parseInstanceId(id: string): { id: string; occurrence?: string } {
+    const [seriesId, occurrence] = id.split('_');
+    return { id: seriesId, occurrence };
+}
+
+/**
+ * Calculates the occurrence `count` steps after `date` based on the recurrence rule
+ */
+export function getNextOccurrence(date: Date, rule: RecurrenceRule, count = 1): Date | null {
     if (!rule) return null;
 
     switch (rule) {
         case 'daily':
-            return addDays(date, 1);
+            return addDays(date, count);
         case 'weekly':
-            return addWeeks(date, 1);
+            return addWeeks(date, count);
         case 'monthly':
-            return addMonths(date, 1);
+            return addMonths(date, count);
         default:
             return null;
     }
@@ -57,14 +98,13 @@ export function expandRecurringEvent(
         return [];
     }
 
-    // Parse exclusions from description (Format: EXCLUDE:2024-01-01,2024-01-02)
-    const excludedDates: string[] = [];
-    if (event.description && event.description.includes('EXCLUDE:')) {
-        const match = event.description.match(/EXCLUDE:([\d\-,]*)/);
-        if (match && match[1]) {
-            excludedDates.push(...match[1].split(','));
-        }
-    }
+    const legacyDates = legacyExcludedDates(event);
+    const skipped = excludedTimes(event).map(time => new Date(time).getTime());
+    // Occurrences are about a day apart or more, so the nearest one is the one meant,
+    // even if a clock change or another time zone moved it by an hour or so.
+    const isExcluded = (start: Date) =>
+        legacyDates.includes(start.toISOString().split('T')[0]) ||
+        skipped.some(time => Math.abs(time - start.getTime()) < HALF_DAY);
 
     const instances: RecurringEvent[] = [];
     const duration = eventEnd.getTime() - eventStart.getTime();
@@ -86,10 +126,8 @@ export function expandRecurringEvent(
     ) {
         iterationCount++;
 
-        const dateStr = currentStart.toISOString().split('T')[0];
-
         // If this occurrence is within or after rangeStart AND not excluded, add it
-        if (!isBefore(currentStart, rangeStart) && !excludedDates.includes(dateStr)) {
+        if (!isBefore(currentStart, rangeStart) && !isExcluded(currentStart)) {
             const instanceEnd = new Date(currentStart.getTime() + duration);
 
             instances.push({
@@ -100,8 +138,9 @@ export function expandRecurringEvent(
             });
         }
 
-        // Calculate next occurrence
-        const nextOccurrence = getNextOccurrence(currentStart, event.recurrenceRule);
+        // Counted from the first occurrence, so a monthly event on the 31st is back
+        // on the 31st after a shorter month.
+        const nextOccurrence = getNextOccurrence(eventStart, event.recurrenceRule, iterationCount);
         if (!nextOccurrence) break;
         currentStart = nextOccurrence;
     }

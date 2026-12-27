@@ -10,8 +10,9 @@ import { CATEGORIES, CategoryKey, Segment, RecurrenceRule } from '@/types';
 import Legend from './legend';
 import InspirationQuote from './inspiration-quote';
 import SegmentsModal from './segments-modal';
+import RepeatScopeDialog, { type RepeatScope, type ScopeOption } from './repeat-scope-dialog';
 import { generateEventTitle, generateDaySummary } from '@/lib/calendar';
-import { expandEvents, type RecurringEvent } from '@/lib/recurrence-utils';
+import { expandEvents, parseInstanceId, updateExclusions, type RecurringEvent } from '@/lib/recurrence-utils';
 import { getSegmentState } from '@/lib/segment-state';
 import { freeQuarters, toBlocks, type Block } from '@/lib/segment-editor';
 import { Share2 } from 'lucide-react';
@@ -34,6 +35,21 @@ function eventSegments(event: { title: string; category: string; segments?: Segm
         : [{ label: event.title, category: event.category || 'misc', offset: 0 }];
 }
 
+const oneDayOption = (occurrence: string): ScopeOption => ({
+    scope: 'one', label: 'Only this day', detail: format(new Date(occurrence), 'EEEE, MMM d'),
+});
+const allDaysOption = (event: Event): ScopeOption => ({
+    scope: 'all', label: 'All days', detail: `Every ${{ daily: 'day', weekly: 'week', monthly: 'month' }[event.recurrenceRule ?? ''] ?? 'day'}, past days included`,
+});
+
+interface ScopeQuestion {
+    title: string;
+    message: string;
+    options: ScopeOption[];
+    danger?: boolean;
+    onAnswer: (scope: RepeatScope | null) => void;
+}
+
 interface DailyViewProps {
     events: Event[];
     initialDate?: Date;
@@ -50,6 +66,8 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
     const [activeRecurrenceRule, setActiveRecurrenceRule] = useState<RecurrenceRule>(null);
     const [activeRecurrenceEnd, setActiveRecurrenceEnd] = useState<Date | null>(null);
     const [activeDetails, setActiveDetails] = useState<string>('');
+
+    const [scopeQuestion, setScopeQuestion] = useState<ScopeQuestion | null>(null);
 
     // Drag & Drop state
     const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -213,6 +231,62 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
         setModalOpen(true);
     };
 
+    /** Asks which days of a repeating event a change is for. Null means never mind. */
+    const askScope = (question: Omit<ScopeQuestion, 'onAnswer'>) =>
+        new Promise<RepeatScope | null>(resolve => setScopeQuestion({
+            ...question,
+            onAnswer: scope => { setScopeQuestion(null); resolve(scope); },
+        }));
+
+    /** Sends a change to the API. Resolves to the reply, or null once the person has been told it failed. */
+    const send = async (method: 'POST' | 'PATCH' | 'DELETE', payload: Record<string, unknown>) => {
+        try {
+            const res = method === 'DELETE'
+                ? await fetch(`/api/events?id=${payload.id}`, { method })
+                : await fetch('/api/events', {
+                    method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+            if (res.ok) return await res.json();
+
+            if (res.status === 401) {
+                // Stale/orphaned session (e.g. user row removed after a DB reset):
+                // the JWT is still valid but no longer maps to a user. Clear it and re-auth.
+                alert("Your session has expired. Please sign in again.");
+                await signOut({ callbackUrl: '/login' });
+                return null;
+            }
+            const errorData = await res.json().catch(() => ({}));
+            console.error("Event change failed:", method, res.status, errorData);
+            playSound('error');
+            alert(`That change wasn't saved: ${errorData.message || res.statusText}`);
+        } catch (error) {
+            console.error("Event change failed:", method, error);
+            playSound('error');
+            alert("Couldn't reach the server, so that change wasn't saved. Please try again.");
+        }
+        return null;
+    };
+
+    /** Swaps in the server's version of an event. */
+    const replaceEvent = (updated: Event) =>
+        setEvents(prev => prev.map(e => (e.id === updated.id ? updated : e)));
+
+    /** Creates an event in place of one day of a series, or with `following`, that day and all later ones. */
+    const replaceOccurrence = async (series: Event, occurrence: string, event: Record<string, unknown>, following = false) => {
+        const created = await send('POST', { ...event, replaces: { id: series.id, occurrence, following } });
+        if (!created) return false;
+        // Same change the server just made to the series
+        setEvents(prev => [
+            ...prev.map(e => (e.id === series.id
+                ? { ...e, ...updateExclusions(e, { skip: following ? undefined : occurrence }), ...(following && { recurrenceEnd: occurrence }) }
+                : e)),
+            created,
+        ]);
+        return true;
+    };
+
     const handleSaveSegments = async (segments: Segment[], recurrenceRule?: RecurrenceRule, recurrenceEnd?: Date | null, details?: string) => {
         if (!activeHour) return;
 
@@ -225,106 +299,97 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
         end.setHours(start.getHours() + 1);
 
         const realSegments = segments.filter(s => s.label !== '_FREE_');
-        const newEvent = {
+        const content = {
             title: generateEventTitle(segments),
             description: `Segments: ${realSegments.map(s => s.label).join(', ')}`,
-            start: start.toISOString(),
-            end: end.toISOString(),
             category: realSegments[0].category,
             details: details || null,
             segments: segments,
+        };
+        const time = { start: start.toISOString(), end: end.toISOString() };
+        const repeat = {
             recurrenceRule: recurrenceRule || null,
-            recurrenceEnd: recurrenceEnd ? recurrenceEnd.toISOString() : null,
+            recurrenceEnd: recurrenceRule && recurrenceEnd ? recurrenceEnd.toISOString() : null,
         };
 
-        try {
-            const res = await fetch('/api/events', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(newEvent),
-            });
+        const { id, occurrence } = parseInstanceId(activeEventId ?? '');
+        const series = occurrence ? events.find(e => e.id === id) : undefined;
 
-            if (res.ok) {
-                const savedEvent = await res.json();
-                setEvents(prev => [...prev, savedEvent]);
-                playSound('save');
-                setModalOpen(false);
-                // Editing replaces the original. Remove it only once the new version
-                // is stored, so a failed save can never lose the event.
-                if (activeEventId) await handleDeleteEvent(activeEventId);
-            } else if (res.status === 401) {
-                // Stale/orphaned session (e.g. user row removed after a DB reset):
-                // the JWT is still valid but no longer maps to a user. Clear it and re-auth.
-                alert("Your session has expired. Please sign in again.");
-                await signOut({ callbackUrl: '/login' });
+        let saved = false;
+        if (series && occurrence) {
+            const ruleChanged = repeat.recurrenceRule !== series.recurrenceRule;
+            const endChanged = repeat.recurrenceEnd !== (series.recurrenceEnd ? new Date(series.recurrenceEnd).toISOString() : null);
+            const scope = await askScope({
+                title: 'Save changes',
+                ...(ruleChanged
+                    // A new pattern counted from the first day could skip the day being
+                    // edited, or fill in the past. So it starts here instead.
+                    ? {
+                        message: 'You changed how this event repeats, so the change starts on this day.',
+                        options: [{ scope: 'following', label: 'This day and later', detail: 'Earlier days stay as they are' }],
+                    }
+                    : endChanged
+                        ? {
+                            message: 'You changed when this event stops repeating, so the change is for every day.',
+                            options: [allDaysOption(series)],
+                        }
+                        : { message: `“${series.title}” repeats. Which days should change?`, options: [oneDayOption(occurrence), allDaysOption(series)] }),
+            });
+            if (!scope) return; // back to the editor, nothing lost
+
+            const isFirstDay = new Date(series.start).getTime() === start.getTime();
+            if (scope === 'one') {
+                saved = await replaceOccurrence(series, occurrence, { ...content, ...time, recurrenceRule: null, recurrenceEnd: null });
+            } else if (scope === 'following' && !isFirstDay) {
+                saved = await replaceOccurrence(series, occurrence, { ...content, ...time, ...repeat }, true);
             } else {
-                const errorData = await res.json().catch(() => ({}));
-                console.error("Failed to save event:", res.status, errorData);
-                playSound('error');
-                alert(`Failed to save event: ${errorData.message || res.statusText}`);
+                const updated = await send('PATCH', { id: series.id, ...content, ...repeat });
+                if (updated) replaceEvent(updated);
+                saved = !!updated;
             }
-        } catch (error) {
-            console.error("Failed to save event:", error);
-            playSound('error');
-            alert("Couldn't reach the server. Your changes are still open, so you can try saving again.");
+        } else if (activeEventId) {
+            const updated = await send('PATCH', { id: activeEventId, ...content, ...time, ...repeat });
+            if (updated) replaceEvent(updated);
+            saved = !!updated;
+        } else {
+            const created = await send('POST', { ...content, ...time, ...repeat });
+            if (created) setEvents(prev => [...prev, created]);
+            saved = !!created;
+        }
+
+        // On failure the editor stays open with everything still in it
+        if (saved) {
+            playSound('save');
+            setModalOpen(false);
         }
     };
 
-    const handleDeleteEvent = async (id: string) => {
-        const [realId, dateIso] = id.includes('_') ? id.split('_') : [id, null];
-        const dateOnly = dateIso ? dateIso.split('T')[0] : null;
+    const handleDeleteEvent = async (instanceId: string) => {
+        const { id, occurrence } = parseInstanceId(instanceId);
+        const event = events.find(e => e.id === id);
+        if (!event) return;
 
-        // Kept for rollback
-        const original = events.find(e => e.id === realId);
+        let scope: RepeatScope | null = 'all';
+        if (occurrence) {
+            scope = await askScope({
+                title: 'Delete event',
+                message: `“${event.title}” repeats. Which days should be deleted?`,
+                options: [oneDayOption(occurrence), allDaysOption(event)],
+                danger: true,
+            });
+            if (!scope) return;
+        }
+        playSound('delete');
 
-        // Optimistic UI update
-        if (dateOnly) {
-            // Recurring instance: update parent's description locally
-            setEvents(prev => prev.map(e => {
-                if (e.id === realId) {
-                    const existingDesc = e.description || '';
-                    const newExclusion = existingDesc.includes('EXCLUDE:') 
-                        ? (existingDesc.includes(dateOnly) ? existingDesc : `${existingDesc},${dateOnly}`)
-                        : `${existingDesc} EXCLUDE:${dateOnly}`.trim();
-                    return { ...e, description: newExclusion };
-                }
-                return e;
-            }));
-        } else {
-            // Single event: remove completely
-            setEvents(prev => prev.filter(e => e.id !== id));
+        if (scope === 'one') {
+            const updated = await send('PATCH', { id, skip: occurrence });
+            if (updated) replaceEvent(updated);
+            return;
         }
 
-        try {
-            if (dateOnly) {
-                if (original) {
-                    let newDesc = original.description || '';
-                    if (newDesc.includes('EXCLUDE:')) {
-                        if (!newDesc.includes(dateOnly)) {
-                            newDesc = newDesc.replace(/EXCLUDE:([\d\-,]*)/, (m, p1) => `EXCLUDE:${p1 ? p1 + ',' : ''}${dateOnly}`);
-                        }
-                    } else {
-                        newDesc = `${newDesc} EXCLUDE:${dateOnly}`.trim();
-                    }
-
-                    const res = await fetch(`/api/events`, {
-                        method: 'PATCH',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ id: realId, description: newDesc }),
-                    });
-
-                    if (!res.ok) throw new Error("API Failure");
-                }
-            } else {
-                const res = await fetch(`/api/events?id=${id}`, { method: 'DELETE' });
-                if (!res.ok) throw new Error("API Failure");
-            }
-        } catch (error) {
-            console.error("Delete Error:", error);
-            // Restore just this event, so anything saved meanwhile is kept
-            if (original) setEvents(prev => [...prev.filter(e => e.id !== realId), original]);
-            alert("Matrix glitch: Failed to delete. Reverting...");
-        }
+        // Optimistic: gone at once, and only this event comes back if it fails
+        setEvents(prev => prev.filter(e => e.id !== id));
+        if (!await send('DELETE', { id })) setEvents(prev => [...prev, event]);
     };
 
     // --- Drag & Drop Handlers ---
@@ -363,54 +428,52 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
 
         if (!eventId) return;
 
-        const event = events.find(ev => ev.id === eventId);
+        const { id, occurrence } = parseInstanceId(eventId);
+        const event = events.find(ev => ev.id === id);
         if (!event) return;
 
-        const oldStart = new Date(event.start);
-        const oldEnd = new Date(event.end);
+        const duration = new Date(event.end).getTime() - new Date(event.start).getTime();
+        const moveTo = (day: Date | string) => {
+            const start = new Date(day);
+            start.setHours(targetHour.getHours(), 0, 0, 0);
+            return { start: start.toISOString(), end: new Date(start.getTime() + duration).toISOString() };
+        };
 
         // Don't do anything if dropped on the same hour
+        const oldStart = new Date(occurrence ?? event.start);
         if (oldStart.getHours() === targetHour.getHours() && isSameDay(oldStart, selectedDate)) return;
+
+        if (occurrence) {
+            const scope = await askScope({
+                title: 'Move event',
+                message: `“${event.title}” repeats. Which days should move to ${format(targetHour, 'h:mm a')}?`,
+                options: [oneDayOption(occurrence), allDaysOption(event)],
+            });
+            if (!scope) return;
+            playSound('drop');
+
+            if (scope === 'one') {
+                const { title, description, allDay, location, details, category, segments } = event;
+                await replaceOccurrence(event, occurrence, {
+                    title, allDay, location, details, category, segments,
+                    description: updateExclusions({ description, start: event.start }, {}).description,
+                    ...moveTo(selectedDate),
+                    recurrenceRule: null,
+                    recurrenceEnd: null,
+                });
+            } else {
+                const updated = await send('PATCH', { id, ...moveTo(event.start) });
+                if (updated) replaceEvent(updated);
+            }
+            return;
+        }
 
         playSound('drop');
 
-        // Build new start/end preserving duration
-        const duration = oldEnd.getTime() - oldStart.getTime();
-        const newStart = new Date(selectedDate);
-        newStart.setHours(targetHour.getHours(), 0, 0, 0);
-        const newEnd = new Date(newStart.getTime() + duration);
-
-        // Optimistic UI update
-        const previousEvents = [...events];
-        setEvents(prev =>
-            prev.map(ev =>
-                ev.id === eventId
-                    ? { ...ev, start: newStart.toISOString(), end: newEnd.toISOString() }
-                    : ev
-            )
-        );
-
-        try {
-            const res = await fetch('/api/events', {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    id: eventId,
-                    start: newStart.toISOString(),
-                    end: newEnd.toISOString(),
-                }),
-            });
-
-            if (!res.ok) {
-                // Rollback on failure
-                setEvents(previousEvents);
-                console.error('Failed to reschedule event');
-            }
-        } catch (err) {
-            // Rollback on network error
-            setEvents(previousEvents);
-            console.error('Network error rescheduling event:', err);
-        }
+        // Optimistic: moves at once, and only this event goes back if it fails
+        const moved = moveTo(selectedDate);
+        replaceEvent({ ...event, ...moved });
+        if (!await send('PATCH', { id, ...moved })) replaceEvent(event);
     };
 
     const handleShare = () => {
@@ -691,7 +754,7 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
                                                                     <Pencil size={16} />
                                                                 </button>
                                                                 <button
-                                                                    onClick={() => { playSound('delete'); handleDeleteEvent(event.id); }}
+                                                                    onClick={() => handleDeleteEvent(event.id)}
                                                                     className="text-red-400/50 hover:text-red-400 transition-colors p-0.5"
                                                                     title="Delete Subroutine"
                                                                 >
@@ -742,6 +805,7 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
                     initialDetails={activeDetails}
                 />
             )}
+            {scopeQuestion && <RepeatScopeDialog {...scopeQuestion} />}
         </div>
     );
 }
