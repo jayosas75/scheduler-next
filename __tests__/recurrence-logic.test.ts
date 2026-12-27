@@ -89,6 +89,7 @@ test('expandRecurringEvent should expand daily event correctly', () => {
         allDay: false,
         category: 'work',
         recurrenceRule: 'daily' as const,
+        deleted: false,
     };
 
     const rangeStart = new Date(2026, 0, 1);
@@ -108,6 +109,7 @@ test('expandRecurringEvent should respect recurrenceEnd date', () => {
         allDay: false,
         category: 'misc',
         recurrenceRule: 'daily' as const,
+        deleted: false,
         recurrenceEnd: new Date(2026, 0, 3),
     };
 
@@ -128,6 +130,7 @@ test('Recurring event instances should have unique virtual IDs', () => {
         allDay: false,
         category: 'work',
         recurrenceRule: 'weekly' as const,
+        deleted: false,
     };
 
     const rangeStart = new Date(2026, 0, 1);
@@ -151,6 +154,7 @@ test('expandEvents should expand multiple events correctly', () => {
             allDay: false,
             category: 'work',
             recurrenceRule: 'daily' as const,
+            deleted: false,
         },
         {
             id: 'event-2',
@@ -160,6 +164,7 @@ test('expandEvents should expand multiple events correctly', () => {
             allDay: false,
             category: 'work',
             recurrenceRule: null,
+            deleted: false,
         },
     ];
 
