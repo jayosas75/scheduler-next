@@ -10,9 +10,10 @@ import { CATEGORIES, CategoryKey, Segment, RecurrenceRule } from '@/types';
 import Legend from './legend';
 import InspirationQuote from './inspiration-quote';
 import SegmentsModal from './segments-modal';
-import { generateEventTitle, generateBorderGradient, getButtonState, generateDaySummary } from '@/lib/calendar';
+import { generateEventTitle, generateDaySummary } from '@/lib/calendar';
 import { expandEvents, type RecurringEvent } from '@/lib/recurrence-utils';
 import { getSegmentState } from '@/lib/segment-state';
+import { freeQuarters, toBlocks, type Block } from '@/lib/segment-editor';
 import { Share2 } from 'lucide-react';
 import { playSound } from '@/lib/sound';
 import FlipDate from './flip-date';
@@ -24,6 +25,13 @@ interface Event extends Omit<PrismaEvent, 'recurrenceRule' | 'recurrenceEnd' | '
     segments?: Segment[];
     recurrenceRule?: string | null;
     recurrenceEnd?: Date | string | null;
+}
+
+/** An event's segments; events without any (e.g. imports) count as one full hour. */
+function eventSegments(event: { title: string; category: string; segments?: Segment[] }): Segment[] {
+    return event.segments && event.segments.length > 0
+        ? event.segments
+        : [{ label: event.title, category: event.category || 'misc', offset: 0 }];
 }
 
 interface DailyViewProps {
@@ -179,6 +187,13 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
         isSameDay(new Date(event.start), selectedDate) && !event.deleted
     );
 
+    // Time the open modal can't use: other events in the same hour.
+    const occupied: Block[] = activeHour
+        ? dayEvents
+            .filter(e => e.id !== activeEventId && new Date(e.start).getHours() === activeHour.getHours())
+            .flatMap(e => toBlocks(eventSegments(e)))
+        : [];
+
     const goToPreviousWeek = () => { playSound('click'); setCurrentDate(addDays(currentDate, -7)); };
     const goToNextWeek = () => { playSound('click'); setCurrentDate(addDays(currentDate, 7)); };
     const goToToday = () => {
@@ -202,47 +217,6 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
     const handleSaveSegments = async (segments: Segment[], recurrenceRule?: RecurrenceRule, recurrenceEnd?: Date | null, details?: string) => {
         if (!activeHour) return;
 
-        // Calculate duration of NEW segments
-        const newDuration = segments.reduce((acc, s, i) => {
-            if (s.label === '_FREE_') return acc;
-            const nextOffset = (i < segments.length - 1) ? segments[i + 1].offset : 60;
-            return acc + (nextOffset - s.offset);
-        }, 0);
-
-        // Check availability in the hour
-        const hourNum = activeHour.getHours();
-        const existingEventsInHour = dayEvents.filter(e =>
-            new Date(e.start).getHours() === hourNum &&
-            e.id !== activeEventId // Exclude the one we are editing
-        );
-
-        let occupiedDuration = 0;
-        existingEventsInHour.forEach(e => {
-            if (e.segments && e.segments.length > 0) {
-                const sorted = [...e.segments].sort((a, b) => a.offset - b.offset);
-                sorted.forEach((s, i) => {
-                    if (s.label === '_FREE_') return;
-                    const next = (i < sorted.length - 1) ? sorted[i + 1].offset : 60;
-                    occupiedDuration += (next - s.offset);
-                });
-            } else {
-                occupiedDuration += 60; // Assume full if no segments
-            }
-        });
-
-        if (occupiedDuration + newDuration > 60) {
-            playSound('error');
-            alert(`⚠️ Time Conflict!\n\nThis hour already has ${occupiedDuration}m of activities.\nYou are trying to add ${newDuration}m, which exceeds the 60m limit.`);
-            return;
-        }
-
-        // Proceed to Save
-
-        // If editing, delete original first
-        if (activeEventId) {
-            await handleDeleteEvent(activeEventId);
-        }
-
         // Combine selectedDate with activeHour time
         const start = new Date(selectedDate);
         start.setHours(activeHour.getHours());
@@ -251,12 +225,13 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
         const end = new Date(start);
         end.setHours(start.getHours() + 1);
 
+        const realSegments = segments.filter(s => s.label !== '_FREE_');
         const newEvent = {
             title: generateEventTitle(segments),
-            description: `Segments: ${segments.map(s => s.label).join(', ')}`,
+            description: `Segments: ${realSegments.map(s => s.label).join(', ')}`,
             start: start.toISOString(),
             end: end.toISOString(),
-            category: segments[0].category,
+            category: realSegments[0].category,
             details: details || null,
             segments: segments,
             recurrenceRule: recurrenceRule || null,
@@ -274,6 +249,10 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
                 const savedEvent = await res.json();
                 setEvents(prev => [...prev, savedEvent]);
                 playSound('save');
+                setModalOpen(false);
+                // Editing replaces the original. Remove it only once the new version
+                // is stored, so a failed save can never lose the event.
+                if (activeEventId) await handleDeleteEvent(activeEventId);
             } else if (res.status === 401) {
                 // Stale/orphaned session (e.g. user row removed after a DB reset):
                 // the JWT is still valid but no longer maps to a user. Clear it and re-auth.
@@ -282,22 +261,22 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
             } else {
                 const errorData = await res.json().catch(() => ({}));
                 console.error("Failed to save event:", res.status, errorData);
+                playSound('error');
                 alert(`Failed to save event: ${errorData.message || res.statusText}`);
             }
         } catch (error) {
             console.error("Failed to save event:", error);
+            playSound('error');
+            alert("Couldn't reach the server. Your changes are still open, so you can try saving again.");
         }
-
-        setModalOpen(false);
-        setActiveEventId(null);
     };
 
     const handleDeleteEvent = async (id: string) => {
         const [realId, dateIso] = id.includes('_') ? id.split('_') : [id, null];
         const dateOnly = dateIso ? dateIso.split('T')[0] : null;
 
-        // Save current state for rollback
-        const previousEvents = [...events];
+        // Kept for rollback
+        const original = events.find(e => e.id === realId);
 
         // Optimistic UI update
         if (dateOnly) {
@@ -319,9 +298,8 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
 
         try {
             if (dateOnly) {
-                const parentEvent = previousEvents.find(e => e.id === realId);
-                if (parentEvent) {
-                    let newDesc = parentEvent.description || '';
+                if (original) {
+                    let newDesc = original.description || '';
                     if (newDesc.includes('EXCLUDE:')) {
                         if (!newDesc.includes(dateOnly)) {
                             newDesc = newDesc.replace(/EXCLUDE:([\d\-,]*)/, (m, p1) => `EXCLUDE:${p1 ? p1 + ',' : ''}${dateOnly}`);
@@ -344,7 +322,8 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
             }
         } catch (error) {
             console.error("Delete Error:", error);
-            setEvents(previousEvents); // Rollback
+            // Restore just this event, so anything saved meanwhile is kept
+            if (original) setEvents(prev => [...prev.filter(e => e.id !== realId), original]);
             alert("Matrix glitch: Failed to delete. Reverting...");
         }
     };
@@ -546,20 +525,12 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
                     const hourNum = hour.getHours();
                     const hourEvents = dayEvents.filter(e => new Date(e.start).getHours() === hourNum);
 
+                    const hourBlocks = hourEvents.flatMap(e => toBlocks(eventSegments(e)));
+
                     // Calculate dominant category
                     const categoryDurations: Record<string, number> = {};
-                    hourEvents.forEach(e => {
-                        if (e.segments && e.segments.length > 0) {
-                            e.segments.forEach((s, i) => {
-                                const nextOffset = e.segments![i + 1]?.offset ?? 60;
-                                const dur = nextOffset - s.offset;
-                                categoryDurations[s.category] = (categoryDurations[s.category] || 0) + dur;
-                            });
-                        } else {
-                            // Assume full hour or whatever if no segments, but usually we have segments or 1 block
-                            const cat = e.category || 'misc';
-                            categoryDurations[cat] = (categoryDurations[cat] || 0) + 60;
-                        }
+                    hourBlocks.forEach(b => {
+                        categoryDurations[b.category] = (categoryDurations[b.category] || 0) + b.duration;
                     });
 
                     let dominantCategory = 'misc';
@@ -631,25 +602,8 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
                                 <div className="flex-1 flex flex-col gap-2">
                                     {hourEvents.length > 0 ? (
                                         hourEvents.map(event => {
-                                            const hasSegments = event.segments && event.segments.length > 0;
-                                            const segmentsForBorder = hasSegments
-                                                ? event.segments!
-                                                : [{ label: event.title, category: event.category || 'misc', offset: 0 }];
-                                            const borderGradient = generateBorderGradient(segmentsForBorder);
-
-                                            // Break the hour into display rows: each segment shows its
-                                            // start time, label, duration, and category color. _FREE_
-                                            // spacers are dropped; legacy events (no segments) become a
-                                            // single full-hour row.
-                                            const sortedSegs = hasSegments
-                                                ? [...event.segments!].sort((a, b) => a.offset - b.offset)
-                                                : [{ label: event.title, category: event.category || 'misc', offset: 0 }];
-                                            const segmentRows = sortedSegs
-                                                .map((s, i) => {
-                                                    const next = (i < sortedSegs.length - 1) ? sortedSegs[i + 1].offset : 60;
-                                                    return { ...s, duration: next - s.offset };
-                                                })
-                                                .filter(s => s.label !== '_FREE_');
+                                            // One block per segment; gaps are left out.
+                                            const segmentRows = toBlocks(eventSegments(event));
 
                                             return (
                                                 <div
@@ -667,43 +621,50 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
                                                     title="Drag to reschedule"
                                                 >
                                                     <div className={clsx(
-                                                        'rounded-r-lg p-3 bg-black/40 border border-cyan-500/30 relative overflow-hidden',
+                                                        'rounded-lg p-1.5 bg-black/40 border border-cyan-500/30 relative overflow-hidden',
                                                         viewingToday && hourNum === currentHour && getEventTimeState(event) === 'active' && 'event-active',
                                                     )}>
-                                                        {/* Gradient Border Strip */}
-                                                        <div
-                                                            className="absolute left-0 top-0 bottom-0 w-1.5"
-                                                            style={{ background: borderGradient }}
-                                                        />
-
-                                                        <div className="flex justify-between items-start gap-2 pl-3">
-                                                            <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+                                                        <div className="flex justify-between items-start gap-2">
+                                                            <div className="flex-1 min-w-0 flex flex-col gap-1">
                                                                 {segmentRows.map((s, si) => {
                                                                     const cat = CATEGORIES[s.category as CategoryKey] ?? CATEGORIES.misc;
                                                                     const segTime = format(addMinutes(new Date(event.start), s.offset), 'hh:mm a');
                                                                     // Per-segment past/active/future state — only when viewing today's
-                                                                    // current hour. Replaces the old event-wide fade so a finished
-                                                                    // segment dims while its later siblings stay bright.
+                                                                    // current hour, so a finished segment dims while later ones stay lit.
                                                                     const segState = (viewingToday && hourNum === currentHour)
                                                                         ? getSegmentState(currentMinute, s.offset, s.offset + s.duration)
                                                                         : 'future';
+                                                                    // Block height ∝ the segment's share of the hour: 96px = 60 min,
+                                                                    // 24px = 15 min (also the floor, so text always fits).
+                                                                    const blockHeight = Math.max(24, (s.duration / 60) * 96);
                                                                     return (
                                                                         <div
                                                                             key={si}
                                                                             className={clsx(
-                                                                                'flex items-baseline gap-2 min-w-0 rounded-md px-2 -mx-2 transition-all duration-500',
+                                                                                'relative flex items-center gap-2 rounded-md pl-2.5 pr-2 overflow-hidden transition-all duration-500',
                                                                                 segState === 'past' && 'segment-past',
                                                                                 segState === 'active' && 'segment-active',
                                                                             )}
+                                                                            style={{
+                                                                                height: blockHeight,
+                                                                                background: `linear-gradient(90deg, ${cat.hex}2b 0%, ${cat.hex}12 55%, ${cat.hex}00 100%)`,
+                                                                                boxShadow: `inset 3px 0 0 0 ${cat.hex}`,
+                                                                            }}
+                                                                            title={`${segTime} · ${s.label || 'Untitled'} · ${s.duration}m`}
                                                                         >
-                                                                            <span className="font-mono text-[10px] tabular-nums text-cyan-300/60 shrink-0 w-[62px]">{segTime}</span>
+                                                                            <span className="font-mono text-[10px] tabular-nums text-white/55 shrink-0 w-[58px]">{segTime}</span>
                                                                             <span
-                                                                                className="text-xs font-black uppercase tracking-wider font-orbitron min-w-0 break-words"
+                                                                                className="flex-1 min-w-0 text-xs font-black uppercase tracking-wider font-orbitron truncate"
                                                                                 style={{ color: cat.hex, textShadow: `0 0 6px ${cat.hex}66` }}
                                                                             >
                                                                                 {s.label || 'Untitled'}
                                                                             </span>
-                                                                            <span className="text-[10px] font-mono text-cyan-100/30 shrink-0">{s.duration}m</span>
+                                                                            <span
+                                                                                className="shrink-0 text-[10px] font-mono font-bold tabular-nums px-1.5 py-0.5 rounded"
+                                                                                style={{ color: cat.hex, background: `${cat.hex}1f` }}
+                                                                            >
+                                                                                {s.duration}m
+                                                                            </span>
                                                                         </div>
                                                                     );
                                                                 })}
@@ -723,9 +684,7 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
                                                                 <button
                                                                     onClick={() => openSegmentsModal(
                                                                         hour,
-                                                                        hasSegments
-                                                                            ? event.segments!
-                                                                            : [{ label: event.title, category: event.category || 'misc', offset: 0 }],
+                                                                        eventSegments(event),
                                                                         event.id,
                                                                         event.recurrenceRule as RecurrenceRule,
                                                                         event.recurrenceEnd ? new Date(event.recurrenceEnd) : null,
@@ -752,12 +711,8 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
                                     ) : null}
                                 </div>
 
-                                {/* Only show Add button if NOT full */}
-                                {getButtonState(hourEvents.flatMap(e =>
-                                    (e.segments && e.segments.length > 0)
-                                        ? e.segments
-                                        : [{ label: e.title || '', category: e.category || 'misc', offset: 0 }]
-                                )) !== 'edit' && (
+                                {/* Only show Add button if the hour has an open slot */}
+                                {freeQuarters(hourBlocks).length > 0 && (
                                         <button
                                             onClick={() => openSegmentsModal(hour, [], null)}
                                             className={clsx(
@@ -779,16 +734,19 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
             </div>
 
             {/* Modal */}
-            <SegmentsModal
-                isOpen={modalOpen}
-                onClose={() => setModalOpen(false)}
-                onSave={handleSaveSegments}
-                initialSegments={activeSegments}
-                initialRecurrenceRule={activeRecurrenceRule}
-                initialRecurrenceEnd={activeRecurrenceEnd}
-                initialDetails={activeDetails}
-                time={activeHour ? format(activeHour, 'hh:mm a') : ''}
-            />
+            {modalOpen && activeHour && (
+                <SegmentsModal
+                    hour={activeHour}
+                    isEditing={activeEventId !== null}
+                    occupied={occupied}
+                    onClose={() => setModalOpen(false)}
+                    onSave={handleSaveSegments}
+                    initialSegments={activeSegments}
+                    initialRecurrenceRule={activeRecurrenceRule}
+                    initialRecurrenceEnd={activeRecurrenceEnd}
+                    initialDetails={activeDetails}
+                />
+            )}
         </div>
     );
 }

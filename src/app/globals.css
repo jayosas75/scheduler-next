@@ -426,11 +426,13 @@ a:hover {
     filter: saturate(0.5) brightness(0.75);
 }
 
-/* Active segment row: subtle accent-tinted fill + accent left edge so the
-   "now" row reads at a glance — without competing with the scanline. */
+/* Active segment block: brighter with an accent outline so "now" reads at a
+   glance. Must not use background/box-shadow — the block sets its category
+   color through those inline, which would win. */
 .segment-active {
-    background: rgba(var(--accent-rgb), 0.10);
-    box-shadow: inset 2px 0 0 0 rgba(var(--accent-rgb), 0.65);
+    outline: 1px solid rgba(var(--accent-rgb), 0.65);
+    outline-offset: -1px;
+    filter: brightness(1.3);
 }
 
 /* =============================================
