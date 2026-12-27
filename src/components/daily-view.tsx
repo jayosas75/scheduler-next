@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { signOut } from 'next-auth/react';
 import { format, addDays, addMinutes, startOfWeek, eachHourOfInterval, isSameDay, isToday as isDateToday } from 'date-fns';
 import { clsx } from 'clsx';
@@ -52,9 +52,8 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
     const [activeDetails, setActiveDetails] = useState<string>('');
 
     // Drag & Drop state
-    const dragEventIdRef = useRef<string | null>(null);
+    const [draggingId, setDraggingId] = useState<string | null>(null);
     const [dragOverHour, setDragOverHour] = useState<number | null>(null);
-    const [isDragging, setIsDragging] = useState(false);
 
     // Auto-scroll: bring the current hour near the top of the grid on load.
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -149,7 +148,7 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
     const progressPercent = (currentMinute / 60) * 100;
 
     // Determine if an event is past/active/future within the current hour
-    const getEventTimeState = useCallback((event: { start: Date | string; segments?: Segment[] }): 'past' | 'active' | 'future' => {
+    const getEventTimeState = (event: { start: Date | string; segments?: Segment[] }): 'past' | 'active' | 'future' => {
         if (!viewingToday) return 'future'; // Not today, no dimming
         const eventStart = new Date(event.start);
         if (eventStart.getHours() !== currentHour) return 'future';
@@ -179,7 +178,7 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
         if (currentMinute >= eventEndMinute) return 'past';
         if (currentMinute >= firstOffset) return 'active';
         return 'future';
-    }, [viewingToday, currentHour, currentMinute]);
+    };
 
     // Filter events for selected day (including segments and expanded recurring instances)
     const expandedEvents = expandEvents(events as unknown as RecurringEvent[], weekStart, addDays(weekStart, 7));
@@ -332,17 +331,15 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
 
     const handleDragStart = (e: React.DragEvent, eventId: string) => {
         playSound('pickup');
-        dragEventIdRef.current = eventId;
-        setIsDragging(true);
+        setDraggingId(eventId);
         e.dataTransfer.effectAllowed = 'move';
         // Store ID as text for cross-component compat
         e.dataTransfer.setData('text/plain', eventId);
     };
 
     const handleDragEnd = () => {
-        setIsDragging(false);
+        setDraggingId(null);
         setDragOverHour(null);
-        dragEventIdRef.current = null;
     };
 
     const handleDragOver = (e: React.DragEvent, hourNum: number) => {
@@ -360,10 +357,10 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
 
     const handleDrop = async (e: React.DragEvent, targetHour: Date) => {
         e.preventDefault();
+        const eventId = draggingId;
         setDragOverHour(null);
-        setIsDragging(false);
+        setDraggingId(null);
 
-        const eventId = dragEventIdRef.current;
         if (!eventId) return;
 
         const event = events.find(ev => ev.id === eventId);
@@ -414,8 +411,6 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
             setEvents(previousEvents);
             console.error('Network error rescheduling event:', err);
         }
-
-        dragEventIdRef.current = null;
     };
 
     const handleShare = () => {
@@ -555,7 +550,7 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
                             ref={hourNum === currentHour ? currentHourRef : null}
                             className={clsx(
                                 'group border-b border-cyan-500/10 transition-all duration-200 relative overflow-hidden min-h-[88px]',
-                                dragOverHour === hourNum && isDragging
+                                dragOverHour === hourNum && draggingId
                                     ? 'bg-cyan-500/15 ring-1 ring-cyan-400/60 ring-inset shadow-[inset_0_0_12px_rgba(var(--accent-rgb),0.15)]'
                                     : 'hover:bg-cyan-500/5',
                                 viewingToday && hourNum === currentHour && 'hour-progress-active'
@@ -611,7 +606,7 @@ export default function DailyView({ events: initialEvents, initialDate = new Dat
                                                     className={clsx(
                                                         'relative animate-in slide-in-from-left-2 duration-300',
                                                         'cursor-grab active:cursor-grabbing',
-                                                        dragEventIdRef.current === event.id
+                                                        draggingId === event.id
                                                             ? 'opacity-40 scale-95'
                                                             : 'opacity-100',
                                                     )}
