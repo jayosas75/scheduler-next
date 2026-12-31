@@ -4,11 +4,12 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma migrate deploy && next build",
     "start": "next start",
     "lint": "eslint",
     "test": "node scripts/run-tests.mjs",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "build:local": "next build"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",

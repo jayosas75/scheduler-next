@@ -4,8 +4,8 @@ import LegalPage, { ContactLink } from '@/components/legal-page';
 import { OPERATOR } from '@/lib/legal';
 
 export const metadata: Metadata = {
-    title: 'Privacy Policy - Scheduler 2026',
-    description: 'What Scheduler 2026 stores about you, why, who else handles it, and how to get it deleted.',
+    title: 'Privacy Policy - Scheduler 2027',
+    description: 'What Scheduler 2027 stores about you, why, who else handles it, and how to get it deleted.',
 };
 
 // Keep this true to the code: update it before adding any service or data that isn't listed.
@@ -13,7 +13,7 @@ export default function PrivacyPage() {
     return (
         <LegalPage title="Privacy Policy">
             <p>
-                Scheduler 2026 (laviestellaire.com) is run by {OPERATOR}, called “we” on this page. We store what
+                Scheduler 2027 (laviestellaire.com) is run by {OPERATOR}, called “we” on this page. We store what
                 the calendar needs to work. We don’t show ads, sell or share your data for advertising, or track you
                 across other sites.
             </p>
@@ -114,7 +114,7 @@ export default function PrivacyPage() {
 
             <h2>Children</h2>
             <p>
-                Scheduler 2026 isn’t for children under 13, and we don’t knowingly collect their data. If you think a
+                Scheduler 2027 isn’t for children under 13, and we don’t knowingly collect their data. If you think a
                 child has signed up, email us and we’ll delete the account.
             </p>
 

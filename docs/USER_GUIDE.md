@@ -1,4 +1,4 @@
-# Scheduler // 2026 — User Guide
+# Scheduler // 2027 — User Guide
 
 Everything you need to sign in, schedule your week, and bring in your existing events. Consolidated from the older `chats/*-instructions.md` files.
 

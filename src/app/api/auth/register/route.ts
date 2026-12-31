@@ -1,15 +1,16 @@
 
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
 import { sanitizeText } from "@/lib/sanitize";
 import { passwordSchema } from "@/lib/password-policy";
-import { sendAccountExists } from "@/lib/email";
+import { emailSchema } from "@/lib/email-schema";
+import { sendAccountExists, sendOwnerNewUser } from "@/lib/email";
 
 const registerSchema = z.object({
-    email: z.string().email(),
+    email: emailSchema,
     password: passwordSchema,
     name: z.string().min(2).transform((v) => sanitizeText(v, 100)),
 });
@@ -56,6 +57,14 @@ export async function POST(req: Request) {
                     name,
                 },
             });
+            // Email the site owner once the response is sent. after() keeps the
+            // serverless function alive for it; a bare promise could be cut off.
+            // Failure here must never affect the user's response.
+            after(() =>
+                sendOwnerNewUser(email, name, ip).catch((e) =>
+                    console.error('[register] owner notify failed:', e)
+                )
+            );
         }
 
         return NextResponse.json(NEUTRAL_SUCCESS, { status: 201 });

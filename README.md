@@ -1,4 +1,4 @@
-# 🌌 Scheduler // 2026
+# 🌌 Scheduler // 2027
 
 A high-performance, mobile-first, cyberpunk-themed calendar application. Built for the neon-drenched streets of the future, optimized for the devices of today.
 

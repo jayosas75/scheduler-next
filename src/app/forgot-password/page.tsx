@@ -2,7 +2,7 @@ import ForgotPasswordForm from '@/components/forgot-password-form';
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-    title: 'Forgot Password - Scheduler 2026',
+    title: 'Forgot Password - Scheduler 2027',
 };
 
 export default function ForgotPasswordPage() {

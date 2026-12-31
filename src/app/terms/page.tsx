@@ -4,15 +4,15 @@ import LegalPage, { ContactLink } from '@/components/legal-page';
 import { OPERATOR } from '@/lib/legal';
 
 export const metadata: Metadata = {
-    title: 'Terms of Service - Scheduler 2026',
-    description: 'The agreement between you and Scheduler 2026 when you use the calendar.',
+    title: 'Terms of Service - Scheduler 2027',
+    description: 'The agreement between you and Scheduler 2027 when you use the calendar.',
 };
 
 export default function TermsPage() {
     return (
         <LegalPage title="Terms of Service">
             <p>
-                These terms are an agreement between you and {OPERATOR} (“we”), who runs Scheduler 2026 at
+                These terms are an agreement between you and {OPERATOR} (“we”), who runs Scheduler 2027 at
                 laviestellaire.com. By creating an account or using the site, you agree to them. If you don’t agree,
                 please don’t use it.
             </p>
@@ -41,7 +41,7 @@ export default function TermsPage() {
 
             <h2>Don’t rely on it for anything critical</h2>
             <p>
-                Scheduler 2026 doesn’t send reminders. It can also have bugs, go offline or lose data, so don’t make it
+                Scheduler 2027 doesn’t send reminders. It can also have bugs, go offline or lose data, so don’t make it
                 your only record of anything you can’t afford to miss, such as medical or legal dates. Keep your own
                 copy of what matters. You can export your events as an .ics file, but a repeating event is exported only
                 once, on its first day.
@@ -49,7 +49,7 @@ export default function TermsPage() {
 
             <h2>Price and changes to the service</h2>
             <p>
-                Scheduler 2026 is free. We may add, change or remove features. If we ever charge for something, you’ll
+                Scheduler 2027 is free. We may add, change or remove features. If we ever charge for something, you’ll
                 be asked first. If we shut the service down, we’ll aim to give you 30 days’ notice by email so you can
                 export your events.
             </p>

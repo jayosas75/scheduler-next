@@ -3,7 +3,7 @@ import RegisterForm from '@/components/register-form';
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-    title: 'Register - Scheduler 2026',
+    title: 'Register - Scheduler 2027',
 };
 
 export default function RegisterPage() {

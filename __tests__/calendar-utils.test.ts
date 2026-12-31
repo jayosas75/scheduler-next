@@ -48,7 +48,7 @@ assert((ical.match(/BEGIN:VEVENT/g) || []).length === 2, 'Should contain 2 VEVEN
 console.log('\n--- Testing generateDaySummary ---');
 const summary = generateDaySummary(testDate, mockEvents);
 
-assert(summary.includes('🌌 SCHEDULER // 2026'), 'Should contain the app title');
+assert(summary.includes('🌌 SCHEDULER // 2027'), 'Should contain the app title');
 assert(summary.includes('Monday, Jan 26th, 2026'), 'Should contain the formatted date');
 assert(summary.includes('[ 09:00 AM ] Morning Briefing'), 'Should contain formatted event time and title');
 assert(summary.includes('[ 02:30 PM ] Neural Link Maintenance'), 'Should contain formatted time for PM event');

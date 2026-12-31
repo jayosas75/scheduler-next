@@ -14,8 +14,8 @@ export default function Footer() {
     const handleShare = async () => {
         const url = typeof window !== 'undefined' ? window.location.origin : '';
         const shareData = {
-            title: 'Scheduler // 2026',
-            text: 'Jack into the neon time matrix — a cyberpunk calendar for 2026.',
+            title: 'Scheduler // 2027',
+            text: 'Jack into the neon time matrix — a cyberpunk calendar for 2027.',
             url,
         };
         try {

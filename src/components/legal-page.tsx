@@ -7,7 +7,7 @@ export default function LegalPage({ title, children }: { title: string; children
         <div className="min-h-screen bg-black px-5 py-10 sm:py-16">
             <div className="mx-auto max-w-2xl">
                 <Link href="/" className="text-sm font-bold text-cyan-400 transition-colors hover:text-cyan-300">
-                    ← Scheduler 2026
+                    ← Scheduler 2027
                 </Link>
                 <main
                     className={[

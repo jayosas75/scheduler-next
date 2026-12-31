@@ -91,7 +91,7 @@ export default function Landing({ isAuthed }: { isAuthed: boolean }) {
                         the Future
                     </h1>
                     <p className="mt-6 max-w-xl font-mono text-sm leading-relaxed text-cyan-100/70 sm:text-base">
-                        A high-performance, mobile-first calendar for the neon-drenched streets of 2026.
+                        A high-performance, mobile-first calendar for the neon-drenched streets of 2027.
                         Drag, speak, repeat — and never miss a beat.
                     </p>
 
@@ -193,7 +193,7 @@ export default function Landing({ isAuthed }: { isAuthed: boolean }) {
                 <span className="glow-orb left-1/2 top-1/2 h-96 w-96 -translate-x-1/2 -translate-y-1/2" style={{ background: 'rgba(var(--accent-rgb), 0.3)' }} />
                 <div className="reveal relative z-10 mx-auto max-w-2xl">
                     <h2 className="landing-title font-orbitron text-5xl font-black uppercase tracking-tighter sm:text-6xl">
-                        Jack into 2026
+                        Jack into 2027
                     </h2>
                     <p className="mx-auto mt-5 max-w-md font-mono text-sm text-cyan-100/60">
                         No corporate oversight. No tracking. Just you and a calendar built for the future.
@@ -284,7 +284,7 @@ function PreviewPanel() {
             <div className="rounded-2xl border-2 border-cyan-500/40 bg-black/80 p-5 glow scanlines">
                 <div className="mb-4 flex items-center justify-between border-b border-cyan-500/20 pb-3">
                     <span className="font-orbitron text-sm font-black uppercase tracking-widest text-cyan-300">
-                        Daily // 2026
+                        Daily // 2027
                     </span>
                     <span className="font-mono text-[10px] uppercase tracking-widest text-cyan-400/60">Live</span>
                 </div>

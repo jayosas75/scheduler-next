@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { generateToken, hashToken, tokenExpiresAt } from '@/lib/password-reset';
 import { sendPasswordReset } from '@/lib/email';
+import { emailSchema } from '@/lib/email-schema';
 
 // Always-same neutral response. Used regardless of whether the address resolves
 // to a real account — prevents the endpoint from being used as an enumeration
@@ -15,7 +16,7 @@ const NEUTRAL_RESPONSE = {
 };
 
 const bodySchema = z.object({
-    email: z.string().email(),
+    email: emailSchema,
 });
 
 export async function POST(req: Request) {
@@ -34,7 +35,7 @@ export async function POST(req: Request) {
     try {
         const body = await req.json();
         const parsed = bodySchema.parse(body);
-        email = parsed.email.toLowerCase().trim();
+        email = parsed.email;
     } catch {
         // Even malformed input gets the neutral response (no validation leak).
         return NextResponse.json(NEUTRAL_RESPONSE, { status: 200 });

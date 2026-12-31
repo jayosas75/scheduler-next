@@ -22,8 +22,24 @@ const orbitron = Orbitron({
 });
 
 export const metadata: Metadata = {
-  title: "Scheduler - Your Personal Calendar",
-  description: "Full-featured calendar with authentication and import",
+  title: "Scheduler // 2027 — High-Performance Cyberpunk Calendar",
+  description:
+    "A neon-drenched, mobile-first calendar for 2027. Drag-and-drop events, recurring routines, iCal import/export, 7 neon themes, and voice-ready input.",
+  metadataBase: new URL("https://laviestellaire.com"),
+  openGraph: {
+    title: "Scheduler // 2027",
+    description:
+      "Jack into the neon time matrix. Drag, speak, repeat — and never miss a beat.",
+    url: "https://laviestellaire.com",
+    siteName: "Scheduler // 2027",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Scheduler // 2027",
+    description:
+      "Jack into the neon time matrix. Drag, speak, repeat — and never miss a beat.",
+  },
 };
 
 export default async function RootLayout({

@@ -44,7 +44,7 @@ export default function Header() {
         <header className="flex h-16 w-full items-center justify-between border-b border-cyan-500/30 px-6 bg-black/80 backdrop-blur-md sticky top-0 z-50 glow">
             <div className="flex items-center gap-4">
                 <Link href="/calendar" className="font-black text-xl tracking-widest title-shine">
-                    SCHEDULER // 2026
+                    SCHEDULER // 2027
                 </Link>
                 <nav className="hidden md:flex items-center gap-4 text-xs font-bold text-cyan-400 uppercase tracking-widest">
                     <Link href="/calendar" className="hover:text-cyan-300 transition">Calendar</Link>

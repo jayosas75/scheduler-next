@@ -27,6 +27,16 @@ export async function POST(req: Request) {
             return NextResponse.json({ message: "No file provided" }, { status: 400 });
         }
 
+        // Reject files larger than 1 MB (~10 k events). Without this limit a
+        // malicious upload could exhaust serverless function memory.
+        const MAX_BYTES = 1_000_000;
+        if (file.size > MAX_BYTES) {
+            return NextResponse.json(
+                { message: "File too large. Maximum size is 1 MB." },
+                { status: 413 }
+            );
+        }
+
         const text = await file.text();
 
         // Parse ICS file

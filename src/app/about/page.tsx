@@ -16,7 +16,7 @@ export default function AboutPage() {
                 {/* Hero Section */}
                 <div className="text-center space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-700">
                     <h1 className="text-5xl md:text-7xl font-black tracking-tighter title-shine uppercase font-orbitron">
-                        SCHEDULER // 2026
+                        SCHEDULER // 2027
                     </h1>
                     <p className="text-cyan-400 font-mono text-sm tracking-[0.3em] uppercase">
                         Protocol v1.2.0 // Status: Operational
@@ -55,7 +55,7 @@ export default function AboutPage() {
 
                     <div className="space-y-4 text-cyan-100/80 font-mono text-sm leading-relaxed">
                         <p>
-                            In the year 2026, time is the only currency that matters. The <span className="text-cyan-400 font-bold">SCHEDULER // 2026</span> was born from the need to organize chaos in a world of information overload.
+                            In the year 2027, time is the only currency that matters. The <span className="text-cyan-400 font-bold">SCHEDULER // 2027</span> was born from the need to organize chaos in a world of information overload.
                         </p>
                         <p>
                             Developed by rogue netrunners who refused to let their lives be dictated by centralized megacorporations, this tool provides an ad-free, tracker-free alternative to the legacy &quot;cloud&quot; calendars of the past.

@@ -2,7 +2,7 @@ import ResetPasswordForm from '@/components/reset-password-form';
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-    title: 'Reset Password - Scheduler 2026',
+    title: 'Reset Password - Scheduler 2027',
 };
 
 // Token comes in via ?token=...; we just hand it to the client form. The form

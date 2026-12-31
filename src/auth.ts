@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
+import { emailSchema } from '@/lib/email-schema';
 
 // Thrown when an IP trips the login cap. Extending CredentialsSignin lets us
 // surface a distinct `code` (read in lib/actions.ts) without leaking it as a
@@ -51,7 +52,7 @@ export const { auth, signIn, signOut, handlers } = NextAuth({
                 // register + reset, where passwords are set. Here we just need
                 // a non-empty string to hand to bcrypt.compare.
                 const parsedCredentials = z
-                    .object({ email: z.string().email(), password: z.string().min(1) })
+                    .object({ email: emailSchema, password: z.string().min(1) })
                     .safeParse(credentials);
 
                 if (parsedCredentials.success) {

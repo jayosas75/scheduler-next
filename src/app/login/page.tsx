@@ -3,7 +3,7 @@ import LoginForm from '@/components/login-form';
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-    title: 'Login - Scheduler 2026',
+    title: 'Login - Scheduler 2027',
 };
 
 export default function LoginPage() {
