@@ -3,17 +3,24 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Turnstile, { BOT_CHECK_PENDING, getTurnstileToken } from '@/components/turnstile';
 
-export default function RegisterForm() {
+export default function RegisterForm({ turnstileSiteKey }: { turnstileSiteKey?: string }) {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [name, setName] = useState('');
     const [error, setError] = useState('');
     const [pending, setPending] = useState(false);
+    const [attempt, setAttempt] = useState(0);
     const router = useRouter();
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
+        const turnstileToken = getTurnstileToken(e.currentTarget);
+        if (turnstileSiteKey && !turnstileToken) {
+            setError(BOT_CHECK_PENDING);
+            return;
+        }
         setPending(true);
         setError('');
 
@@ -21,7 +28,7 @@ export default function RegisterForm() {
             const res = await fetch('/api/auth/register', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email, password, name }),
+                body: JSON.stringify({ email, password, name, turnstileToken }),
             });
 
             if (!res.ok) {
@@ -35,6 +42,7 @@ export default function RegisterForm() {
             router.push('/login?registered=true');
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Something went wrong');
+            setAttempt((n) => n + 1);
         } finally {
             setPending(false);
         }
@@ -112,6 +120,7 @@ export default function RegisterForm() {
                 <div className="mt-4 flex items-center justify-end">
                     <Link href="/login" className="text-xs text-cyan-400 hover:text-cyan-300 font-bold uppercase tracking-wider">Already have an account?</Link>
                 </div>
+                {turnstileSiteKey && <Turnstile key={attempt} siteKey={turnstileSiteKey} />}
                 <button
                     className="mt-6 w-full bg-cyan-500 text-black p-2.5 rounded-lg hover:bg-cyan-400 disabled:opacity-50 transition-all font-black uppercase tracking-widest text-sm"
                     disabled={pending}

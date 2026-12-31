@@ -36,7 +36,7 @@
 ## 🟡 P1 — First week after launch
 
 - ☐ **[UPSTASH] Distributed rate-limiting** — see `docs/guides/03-upstash.md`
-- ☐ **[CAPTCHA] Cloudflare Turnstile on register/forgot** — see `docs/guides/04-captcha.md`
+- ✅ **[CAPTCHA] Cloudflare Turnstile on register/forgot** (2026-12-30) — see `docs/guides/04-captcha.md`
 - ☐ **[AUTH] Email verification before first login** — see `docs/guides/05-email-verification.md`
 - ☐ **[OPS] Uptime monitoring (UptimeRobot)** — see `docs/guides/08-uptime-monitoring.md`
 - ☐ **[ANALYTICS] Vercel Analytics** — see `docs/guides/09-analytics.md`

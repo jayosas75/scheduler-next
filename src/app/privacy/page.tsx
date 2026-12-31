@@ -64,6 +64,11 @@ export default function PrivacyPage() {
                 <li><a href="https://vercel.com/legal/privacy-policy">Vercel</a> hosts the website and its logs.</li>
                 <li><a href="https://resend.com/legal/privacy-policy">Resend</a> delivers our emails.</li>
                 <li>
+                    <a href="https://www.cloudflare.com/turnstile-privacy-policy/">Cloudflare</a> checks that sign-ups
+                    and password reset requests don’t come from bots. It sees your IP address and details about your
+                    browser, and also uses them to improve its bot detection.
+                </li>
+                <li>
                     <a href="https://www.hostinger.com/legal/privacy-policy">Hostinger</a> and its email
                     partner <a href="https://titan.email/privacy-policy/">Titan</a> handle the messages you send
                     to <ContactLink />.

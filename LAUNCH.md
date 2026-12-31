@@ -68,7 +68,7 @@ The Free plan has no automatic backups. Export the data yourself, or upgrade to 
 ## 🟡 P1 — First week after launch
 
 - [ ] **Upstash Redis rate-limiting** (current limiter is in-memory — doesn't work on serverless cold starts) → `docs/guides/03-upstash.md`
-- [ ] **CAPTCHA** on register + forgot-password → `docs/guides/04-captcha.md`
+- [x] **CAPTCHA** on register + forgot-password (released 2026-12-30) → `docs/guides/04-captcha.md`
 - [ ] **Email verification** before first login → `docs/guides/05-email-verification.md`
 - [ ] **Uptime monitoring** (UptimeRobot, free) → `docs/guides/08-uptime-monitoring.md`
   - Monitor URL: `https://laviestellaire.com/api/health`

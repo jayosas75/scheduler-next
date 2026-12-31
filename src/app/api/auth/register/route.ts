@@ -7,6 +7,7 @@ import { rateLimit, getClientIp } from "@/lib/rate-limit";
 import { sanitizeText } from "@/lib/sanitize";
 import { passwordSchema } from "@/lib/password-policy";
 import { emailSchema } from "@/lib/email-schema";
+import { BOT_CHECK_FAILED, verifyTurnstile } from "@/lib/turnstile";
 import { sendAccountExists, sendOwnerNewUser } from "@/lib/email";
 
 const registerSchema = z.object({
@@ -33,6 +34,10 @@ export async function POST(req: Request) {
 
         const body = await req.json();
         const { email, password, name } = registerSchema.parse(body);
+
+        if (!(await verifyTurnstile(body.turnstileToken, ip))) {
+            return NextResponse.json(BOT_CHECK_FAILED, { status: 403 });
+        }
 
         // Hash regardless of whether the account exists. bcrypt dominates the
         // request time, so doing it on both branches keeps them indistinguishable

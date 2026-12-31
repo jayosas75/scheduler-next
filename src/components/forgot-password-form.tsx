@@ -3,12 +3,14 @@
 import { useState } from 'react';
 import { Info } from 'lucide-react';
 import { playSound } from '@/lib/sound';
+import Turnstile, { BOT_CHECK_PENDING, getTurnstileToken } from '@/components/turnstile';
 
 type Status = 'idle' | 'submitting' | 'sent' | 'error';
 
-export default function ForgotPasswordForm() {
+export default function ForgotPasswordForm({ turnstileSiteKey }: { turnstileSiteKey?: string }) {
     const [status, setStatus] = useState<Status>('idle');
     const [message, setMessage] = useState<string | null>(null);
+    const [attempt, setAttempt] = useState(0);
 
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
@@ -18,6 +20,14 @@ export default function ForgotPasswordForm() {
         const email = new FormData(form).get('email');
         if (typeof email !== 'string' || !email) return;
 
+        const turnstileToken = getTurnstileToken(form);
+        if (turnstileSiteKey && !turnstileToken) {
+            playSound('error');
+            setStatus('error');
+            setMessage(BOT_CHECK_PENDING);
+            return;
+        }
+
         setStatus('submitting');
         setMessage(null);
 
@@ -25,7 +35,7 @@ export default function ForgotPasswordForm() {
             const res = await fetch('/api/auth/forgot-password', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email }),
+                body: JSON.stringify({ email, turnstileToken }),
             });
             const data = await res.json().catch(() => ({} as { message?: string }));
             if (res.ok) {
@@ -41,6 +51,8 @@ export default function ForgotPasswordForm() {
             playSound('error');
             setStatus('error');
             setMessage('Network error. Please check your connection and try again.');
+        } finally {
+            setAttempt((n) => n + 1);
         }
     }
 
@@ -99,6 +111,8 @@ export default function ForgotPasswordForm() {
                         Back to Login
                     </a>
                 </div>
+
+                {turnstileSiteKey && <Turnstile key={attempt} siteKey={turnstileSiteKey} />}
 
                 <button
                     className="mt-6 w-full bg-gradient-to-r from-cyan-500 to-fuchsia-500 text-white p-2.5 rounded-lg hover:from-cyan-400 hover:to-fuchsia-400 disabled:opacity-50 transition-all font-black uppercase tracking-widest text-sm shadow-[0_0_15px_rgba(217,70,239,0.3)] hover:shadow-[0_0_25px_rgba(217,70,239,0.6)]"

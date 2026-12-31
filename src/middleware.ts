@@ -38,6 +38,8 @@ export default auth((req) => {
         "img-src 'self' data: blob:",
         "font-src 'self'",
         "connect-src 'self'",
+        // The Turnstile bot check runs in an iframe from this host.
+        "frame-src https://challenges.cloudflare.com",
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",

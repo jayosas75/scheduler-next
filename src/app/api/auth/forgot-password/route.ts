@@ -5,6 +5,7 @@ import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { generateToken, hashToken, tokenExpiresAt } from '@/lib/password-reset';
 import { sendPasswordReset } from '@/lib/email';
 import { emailSchema } from '@/lib/email-schema';
+import { BOT_CHECK_FAILED, verifyTurnstile } from '@/lib/turnstile';
 
 // Always-same neutral response. Used regardless of whether the address resolves
 // to a real account — prevents the endpoint from being used as an enumeration
@@ -32,13 +33,21 @@ export async function POST(req: Request) {
     }
 
     let email: string;
+    let turnstileToken: unknown;
     try {
         const body = await req.json();
         const parsed = bodySchema.parse(body);
         email = parsed.email;
+        turnstileToken = body.turnstileToken;
     } catch {
         // Even malformed input gets the neutral response (no validation leak).
         return NextResponse.json(NEUTRAL_RESPONSE, { status: 200 });
+    }
+
+    // Checked before the account lookup, so this answer says nothing about
+    // whether the address is registered.
+    if (!(await verifyTurnstile(turnstileToken, ip))) {
+        return NextResponse.json(BOT_CHECK_FAILED, { status: 403 });
     }
 
     // Per-email cap: 3 outstanding requests / hour. Slows targeted attempts.
