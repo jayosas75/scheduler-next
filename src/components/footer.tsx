@@ -51,11 +51,19 @@ export default function Footer() {
                 <div className="flex flex-wrap items-center justify-between gap-4 text-xs mb-3">
 
                     {/* Version & Links */}
-                    <div className="flex items-center gap-4 text-cyan-400">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-cyan-400">
                         <span className="opacity-60">v1.3.0</span>
                         <span className="opacity-30">|</span>
                         <Link href="/about" className="text-yellow-400 hover:text-yellow-300 transition underline">
                             About
+                        </Link>
+                        <span className="opacity-30">|</span>
+                        <Link href="/privacy" className="hover:text-cyan-300 transition underline">
+                            Privacy
+                        </Link>
+                        <span className="opacity-30">|</span>
+                        <Link href="/terms" className="hover:text-cyan-300 transition underline">
+                            Terms
                         </Link>
                         <span className="opacity-30">|</span>
                         <button onClick={handleReset} className="text-cyan-400/80 hover:text-cyan-300 transition underline">

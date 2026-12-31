@@ -184,7 +184,7 @@ export default function Landing({ isAuthed }: { isAuthed: boolean }) {
                 <div className="reveal mx-auto grid max-w-4xl grid-cols-1 gap-10 px-6 text-center sm:grid-cols-3">
                     <Stat value="6" label="Neon Themes" beat="0s" />
                     <Stat value="∞" label="Events" beat="0.4s" />
-                    <Stat value="100%" label="Local & Private" beat="0.8s" />
+                    <Stat value="0" label="Ads or Trackers" beat="0.8s" />
                 </div>
             </section>
 

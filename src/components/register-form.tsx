@@ -118,6 +118,13 @@ export default function RegisterForm() {
                 >
                     {pending ? '⊙ Creating...' : '⊕ Sign Up'}
                 </button>
+                {/* New tabs, so reading them doesn't clear the form */}
+                <p className="mt-3 text-center text-xs text-cyan-100/70">
+                    By signing up, you agree to our{' '}
+                    <Link href="/terms" target="_blank" className="text-cyan-400 underline hover:text-cyan-300">Terms</Link>
+                    {' '}and confirm you’ve read our{' '}
+                    <Link href="/privacy" target="_blank" className="text-cyan-400 underline hover:text-cyan-300">Privacy Policy</Link>.
+                </p>
                 <div
                     className="flex h-8 items-end space-x-1"
                     aria-live="polite"

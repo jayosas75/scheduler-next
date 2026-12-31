@@ -34,7 +34,7 @@ export default function AboutPage() {
                     <FeatureCard
                         icon={<Lock className="w-6 h-6" />}
                         title="Data Sovereignty"
-                        description="Your schedule is yours. No third-party tracking, no corporate oversight. Encrypted with BcryptJS standards."
+                        description="Your schedule is yours. No third-party tracking, no corporate oversight. Passwords are never stored in plain text."
                     />
                     <FeatureCard
                         icon={<Terminal className="w-6 h-6" />}
@@ -58,7 +58,7 @@ export default function AboutPage() {
                             In the year 2026, time is the only currency that matters. The <span className="text-cyan-400 font-bold">SCHEDULER // 2026</span> was born from the need to organize chaos in a world of information overload.
                         </p>
                         <p>
-                            Developed by rogue netrunners who refused to let their lives be dictated by centralized megacorporations, this tool provides a secure, locally-controlled alternative to the legacy &quot;cloud&quot; calendars of the past.
+                            Developed by rogue netrunners who refused to let their lives be dictated by centralized megacorporations, this tool provides an ad-free, tracker-free alternative to the legacy &quot;cloud&quot; calendars of the past.
                         </p>
                         <p>
                             Whether you&apos;re planning your next heist, a corporate meeting, or just your morning coffee, the Chronos Protocol ensures you never miss a beat in the neon-drenched streets of the future.
