@@ -40,6 +40,16 @@ model GlobalState {
   value String
 }
 
+// Attempt counts for src/lib/rate-limit.ts. Rows are temporary.
+model RateLimit {
+  // Keyed hash of the limit's name plus an IP or email address.
+  key     String   @id
+  count   Int
+  resetAt DateTime @db.Timestamptz(3)
+
+  @@index([resetAt])
+}
+
 model User {
   id            String    @id @default(cuid())
   name          String?

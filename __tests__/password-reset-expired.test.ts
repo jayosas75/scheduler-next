@@ -14,6 +14,9 @@ import { hashToken } from '../src/lib/password-reset';
 
 const BASE_URL = process.env.TEST_BASE_URL ?? 'http://localhost:3000';
 
+// Limits are shared and outlive the server, so each run counts as a new visitor.
+const TEST_IP = `10.${[0, 0, 0].map(() => 1 + Math.floor(Math.random() * 254)).join('.')}`;
+
 if (!process.env.DATABASE_URL) {
     console.log('⏭  Skipping password-reset-expired test (DATABASE_URL not set)');
     process.exit(0);
@@ -71,7 +74,7 @@ async function main() {
         // --- Submit the expired token ---
         const res = await fetch(`${BASE_URL}/api/auth/reset-password`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'x-forwarded-for': TEST_IP },
             body: JSON.stringify({ token: rawToken, password: attemptedNewPassword }),
         });
         assert(res.status === 400, `Expired token rejected with 400 (got ${res.status})`);

@@ -13,6 +13,9 @@ import { hashToken } from '../src/lib/password-reset';
 
 const BASE_URL = process.env.TEST_BASE_URL ?? 'http://localhost:3000';
 
+// Limits are shared and outlive the server, so each run counts as a new visitor.
+const TEST_IP = `10.${[0, 0, 0].map(() => 1 + Math.floor(Math.random() * 254)).join('.')}`;
+
 if (!process.env.DATABASE_URL) {
     console.log('⏭  Skipping password-reset-flow test (DATABASE_URL not set)');
     process.exit(0);
@@ -74,7 +77,7 @@ async function main() {
         // --- Request reset ---
         const forgotRes = await fetch(`${BASE_URL}/api/auth/forgot-password`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'x-forwarded-for': TEST_IP },
             body: JSON.stringify({ email }),
         });
         assert(forgotRes.status === 200, `POST /forgot-password is 200 (got ${forgotRes.status})`);
@@ -113,7 +116,7 @@ async function main() {
         // --- Reject the wrong token ---
         const wrongRes = await fetch(`${BASE_URL}/api/auth/reset-password`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'x-forwarded-for': TEST_IP },
             body: JSON.stringify({ token: 'a'.repeat(64), password: newPassword }),
         });
         assert(wrongRes.status === 400, `Reset with wrong token rejected (got ${wrongRes.status})`);
@@ -121,7 +124,7 @@ async function main() {
         // --- Reset with the controlled token ---
         const resetRes = await fetch(`${BASE_URL}/api/auth/reset-password`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'x-forwarded-for': TEST_IP },
             body: JSON.stringify({ token: controlledRaw, password: newPassword }),
         });
         assert(resetRes.status === 200, `Reset with valid token is 200 (got ${resetRes.status})`);
@@ -129,7 +132,7 @@ async function main() {
         // --- The token is now consumed; using it again must fail ---
         const replayRes = await fetch(`${BASE_URL}/api/auth/reset-password`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'x-forwarded-for': TEST_IP },
             body: JSON.stringify({ token: controlledRaw, password: newPassword }),
         });
         assert(replayRes.status === 400, `Replay of consumed token rejected (got ${replayRes.status})`);
@@ -149,7 +152,7 @@ async function main() {
         });
         const oldLogin = await fetch(`${BASE_URL}/api/auth/callback/credentials`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookieHeader(jar) },
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'x-forwarded-for': TEST_IP, Cookie: cookieHeader(jar) },
             body: oldBody.toString(),
             redirect: 'manual',
         });
@@ -167,7 +170,7 @@ async function main() {
         });
         const newLogin = await fetch(`${BASE_URL}/api/auth/callback/credentials`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookieHeader(jar2) },
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'x-forwarded-for': TEST_IP, Cookie: cookieHeader(jar2) },
             body: newBody.toString(),
             redirect: 'manual',
         });

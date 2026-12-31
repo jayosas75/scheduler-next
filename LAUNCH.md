@@ -67,7 +67,7 @@ The Free plan has no automatic backups. Export the data yourself, or upgrade to 
 
 ## 🟡 P1 — First week after launch
 
-- [ ] **Upstash Redis rate-limiting** (current limiter is in-memory — doesn't work on serverless cold starts) → `docs/guides/03-upstash.md`
+- [x] **Shared rate limiting**, in the existing database instead of Upstash → `docs/guides/03-rate-limits.md`
 - [x] **CAPTCHA** on register + forgot-password (released 2026-12-30) → `docs/guides/04-captcha.md`
 - [ ] **Email verification** before first login → `docs/guides/05-email-verification.md`
 - [ ] **Uptime monitoring** (UptimeRobot, free) → `docs/guides/08-uptime-monitoring.md`
@@ -111,7 +111,6 @@ The Free plan has no automatic backups. Export the data yourself, or upgrade to 
 | Tool | Purpose | Cost | Guide |
 |---|---|---|---|
 | **Sentry** | Error tracking | Free (5k/mo) | `02-sentry.md` |
-| **Upstash Redis** | Distributed rate-limiting | Free (10k/day) | `03-upstash.md` |
 | **Cloudflare Turnstile** | CAPTCHA | Free | `04-captcha.md` |
 | **UptimeRobot** | Uptime ping | Free (50 monitors) | `08-uptime-monitoring.md` |
 | **Vercel Analytics** | Traffic / Web Vitals | Free (Hobby plan) | `09-analytics.md` |

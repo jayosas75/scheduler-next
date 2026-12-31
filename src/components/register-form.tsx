@@ -135,7 +135,7 @@ export default function RegisterForm({ turnstileSiteKey }: { turnstileSiteKey?: 
                     <Link href="/privacy" target="_blank" className="text-cyan-400 underline hover:text-cyan-300">Privacy Policy</Link>.
                 </p>
                 <div
-                    className="flex h-8 items-end space-x-1"
+                    className="mt-3 min-h-8"
                     aria-live="polite"
                     aria-atomic="true"
                 >

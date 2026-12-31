@@ -24,7 +24,7 @@ const NEUTRAL_SUCCESS = { message: "Account ready. Please sign in to continue." 
 export async function POST(req: Request) {
     try {
         const ip = getClientIp(req);
-        const { allowed, retryAfter } = rateLimit(`register:${ip}`, 5, 60 * 60 * 1000);
+        const { allowed, retryAfter } = await rateLimit(`register:${ip}`, 5, 60 * 60 * 1000);
         if (!allowed) {
             return NextResponse.json(
                 { message: "Too many accounts created. Please try again later." },

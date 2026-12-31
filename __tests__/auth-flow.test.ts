@@ -14,6 +14,9 @@ import { PrismaClient } from '@prisma/client';
 
 const BASE_URL = process.env.TEST_BASE_URL ?? 'http://localhost:3000';
 
+// Limits are shared and outlive the server, so each run counts as a new visitor.
+const TEST_IP = `10.${[0, 0, 0].map(() => 1 + Math.floor(Math.random() * 254)).join('.')}`;
+
 if (!process.env.DATABASE_URL) {
     console.log('⏭  Skipping auth-flow test (DATABASE_URL not set)');
     process.exit(0);
@@ -94,7 +97,7 @@ async function main() {
         const loginRes = await fetch(`${BASE_URL}/api/auth/callback/credentials`, {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
+                'Content-Type': 'application/x-www-form-urlencoded', 'x-forwarded-for': TEST_IP,
                 Cookie: cookieHeader(jar),
             },
             body: body.toString(),
@@ -125,7 +128,7 @@ async function main() {
         const signoutRes = await fetch(`${BASE_URL}/api/auth/signout`, {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
+                'Content-Type': 'application/x-www-form-urlencoded', 'x-forwarded-for': TEST_IP,
                 Cookie: cookieHeader(jar),
             },
             body: outBody.toString(),

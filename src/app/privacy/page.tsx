@@ -34,8 +34,10 @@ export default function PrivacyPage() {
                     stop working after an hour.
                 </li>
                 <li>
-                    <strong>IP addresses:</strong> we use them to block repeated sign-in and sign-up attempts, and log
-                    the address when a sign-in fails. Our web host also logs the requests made to the site.
+                    <strong>IP addresses:</strong> we use them to block repeated sign-in, sign-up and password reset
+                    attempts, and log the address when a sign-in fails. To count attempts, we store a scrambled code
+                    made from your IP address or, for password resets, your email address. A code is used for up to an
+                    hour, then cleared out. Our web host also logs the requests made to the site.
                 </li>
                 <li><strong>Emails you send us:</strong> your address and what you write, so we can reply.</li>
             </ul>

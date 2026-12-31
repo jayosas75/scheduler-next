@@ -1,30 +1,12 @@
+import { createHmac } from 'node:crypto';
+import { prisma } from '@/lib/prisma';
+
 /**
- * Best-effort in-memory rate limiter (sliding window).
+ * Rate limiter for the auth endpoints. Counts live in the database, so every
+ * serverless instance shares them and a restart doesn't clear them.
  *
- * Keyed by client IP + bucket name. Suitable for throttling auth endpoints
- * against rapid bursts. Note: on serverless (Vercel) state lives per warm
- * instance and resets on cold starts, so this is a deterrent, not a guarantee.
+ * Each key gets a fixed window that starts at its first hit.
  */
-
-interface Bucket {
-    hits: number[];
-}
-
-const store = new Map<string, Bucket>();
-
-// Drop empty/expired buckets periodically so the Map can't grow unbounded.
-let lastSweep = Date.now();
-const SWEEP_INTERVAL_MS = 60_000;
-
-function sweep(windowMs: number) {
-    const now = Date.now();
-    if (now - lastSweep < SWEEP_INTERVAL_MS) return;
-    lastSweep = now;
-    for (const [key, bucket] of store) {
-        bucket.hits = bucket.hits.filter(t => now - t < windowMs);
-        if (bucket.hits.length === 0) store.delete(key);
-    }
-}
 
 export function getClientIp(req: Request): string {
     const xff = req.headers.get('x-forwarded-for');
@@ -45,21 +27,30 @@ interface RateLimitResult {
  * @param limit  Max hits allowed within the window.
  * @param windowMs  Window size in milliseconds.
  */
-export function rateLimit(key: string, limit: number, windowMs: number): RateLimitResult {
-    sweep(windowMs);
+export async function rateLimit(key: string, limit: number, windowMs: number): Promise<RateLimitResult> {
+    // Keys contain IP and email addresses, so only a keyed hash is stored.
+    const id = createHmac('sha256', process.env.AUTH_SECRET ?? '').update(key).digest('hex');
 
-    const now = Date.now();
-    const bucket = store.get(key) ?? { hits: [] };
-    bucket.hits = bucket.hits.filter(t => now - t < windowMs);
+    try {
+        // One statement, so simultaneous requests can't read the same count.
+        const [row] = await prisma.$queryRaw<{ count: number; retryAfter: number }[]>`
+            INSERT INTO "RateLimit" ("key", "count", "resetAt")
+            VALUES (${id}, 1, now() + ${windowMs}::int * interval '1 millisecond')
+            ON CONFLICT ("key") DO UPDATE SET
+                "count" = CASE WHEN "RateLimit"."resetAt" <= now() THEN 1 ELSE "RateLimit"."count" + 1 END,
+                "resetAt" = CASE WHEN "RateLimit"."resetAt" <= now() THEN EXCLUDED."resetAt" ELSE "RateLimit"."resetAt" END
+            RETURNING "count", CEIL(EXTRACT(EPOCH FROM "resetAt" - now()))::int AS "retryAfter"`;
 
-    if (bucket.hits.length >= limit) {
-        const oldest = bucket.hits[0];
-        const retryAfter = Math.max(1, Math.ceil((windowMs - (now - oldest)) / 1000));
-        store.set(key, bucket);
-        return { allowed: false, retryAfter };
+        // Clear out finished windows whenever a new one starts.
+        if (row.count === 1) {
+            await prisma.rateLimit.deleteMany({ where: { resetAt: { lt: new Date() } } });
+        }
+
+        return { allowed: row.count <= limit, retryAfter: Math.max(1, row.retryAfter) };
+    } catch (err) {
+        // Let the request through. If the whole database is down, it fails at the
+        // account lookup anyway; if only this table is, people can still sign in.
+        console.error('[rate-limit] could not count this request:', err);
+        return { allowed: true, retryAfter: 0 };
     }
-
-    bucket.hits.push(now);
-    store.set(key, bucket);
-    return { allowed: true, retryAfter: 0 };
 }

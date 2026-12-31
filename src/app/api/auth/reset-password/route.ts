@@ -19,7 +19,7 @@ export async function POST(req: Request) {
     // the token space. Real tokens have 256 bits of entropy so this is belt +
     // suspenders, but cheap to add.
     const ip = getClientIp(req);
-    const limit = rateLimit(`reset:ip:${ip}`, 10, 60 * 60 * 1000);
+    const limit = await rateLimit(`reset:ip:${ip}`, 10, 60 * 60 * 1000);
     if (!limit.allowed) {
         return NextResponse.json(
             { message: 'Too many attempts. Please wait and try again.' },

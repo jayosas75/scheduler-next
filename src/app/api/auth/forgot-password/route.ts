@@ -24,7 +24,7 @@ export async function POST(req: Request) {
     // Per-IP cap: 5 requests / hour. Catches obvious bursts without blocking
     // legitimate retries from someone who didn't see the first email yet.
     const ip = getClientIp(req);
-    const ipLimit = rateLimit(`forgot:ip:${ip}`, 5, 60 * 60 * 1000);
+    const ipLimit = await rateLimit(`forgot:ip:${ip}`, 5, 60 * 60 * 1000);
     if (!ipLimit.allowed) {
         return NextResponse.json(NEUTRAL_RESPONSE, {
             status: 200,
@@ -51,7 +51,7 @@ export async function POST(req: Request) {
     }
 
     // Per-email cap: 3 outstanding requests / hour. Slows targeted attempts.
-    const emailLimit = rateLimit(`forgot:email:${email}`, 3, 60 * 60 * 1000);
+    const emailLimit = await rateLimit(`forgot:email:${email}`, 3, 60 * 60 * 1000);
 
     try {
         const user = await prisma.user.findUnique({ where: { email } });

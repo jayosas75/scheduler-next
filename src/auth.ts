@@ -32,14 +32,15 @@ export const { auth, signIn, signOut, handlers } = NextAuth({
         Credentials({
             async authorize(credentials, request) {
                 // Brute-force deterrent: cap login attempts per client IP before
-                // doing any work. Same in-memory limiter as register/forgot/reset
-                // (a P1 item migrates all of them to Upstash). Two windows catch
-                // both rapid bursts (10/min) and slow grinding (50/hr). On Vercel
-                // the IP comes from x-forwarded-for; locally it's 'unknown', so
-                // all dev logins share one bucket — fine for a deterrent.
+                // doing any work. Same shared limiter as register/forgot/reset. Two
+                // windows catch both rapid bursts (10/min) and slow grinding
+                // (50/hr). On Vercel the IP comes from x-forwarded-for; locally
+                // all dev logins share one bucket.
                 const ip = getClientIp(request);
-                const perMinute = rateLimit(`login:min:${ip}`, 10, 60_000);
-                const perHour = rateLimit(`login:hr:${ip}`, 50, 60 * 60_000);
+                const [perMinute, perHour] = await Promise.all([
+                    rateLimit(`login:min:${ip}`, 10, 60_000),
+                    rateLimit(`login:hr:${ip}`, 50, 60 * 60_000),
+                ]);
                 if (!perMinute.allowed || !perHour.allowed) {
                     console.warn(`[auth] login rate-limited for ip=${ip}`);
                     throw new RateLimitSignin();

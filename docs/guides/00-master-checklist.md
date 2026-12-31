@@ -35,7 +35,7 @@
 
 ## 🟡 P1 — First week after launch
 
-- ☐ **[UPSTASH] Distributed rate-limiting** — see `docs/guides/03-upstash.md`
+- ✅ **[RATE LIMITS] Shared rate limiting**, in the existing database — see `docs/guides/03-rate-limits.md`
 - ✅ **[CAPTCHA] Cloudflare Turnstile on register/forgot** (2026-12-30) — see `docs/guides/04-captcha.md`
 - ☐ **[AUTH] Email verification before first login** — see `docs/guides/05-email-verification.md`
 - ☐ **[OPS] Uptime monitoring (UptimeRobot)** — see `docs/guides/08-uptime-monitoring.md`
@@ -84,7 +84,6 @@
 | Service | Purpose | Cost | Priority |
 |---|---|---|---|
 | **Sentry** | Error tracking | Free (5k/mo) | P0 |
-| **Upstash Redis** | Distributed rate-limiting | Free (10k cmd/day) | P1 |
 | **Cloudflare Turnstile** | CAPTCHA | Free | P1 |
 | **UptimeRobot** | Uptime ping every 5 min | Free (50 monitors) | P1 |
 | **Vercel Analytics** | Traffic + web vitals | Free on Hobby | P1 |

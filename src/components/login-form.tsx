@@ -62,7 +62,7 @@ export default function LoginForm() {
                     {isPending ? '⊙ Accessing...' : '⊕ Log In'}
                 </button>
                 <div
-                    className="flex h-8 items-end space-x-1"
+                    className="mt-3 min-h-8"
                     aria-live="polite"
                     aria-atomic="true"
                 >
